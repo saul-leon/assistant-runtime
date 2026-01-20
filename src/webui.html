@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>ChatGPT OSS</title>
+        <style>
+            body, html {
+                padding: 0;
+                margin: 0;
+                font-size: 1em;
+            }
+
+            img {
+                width: 100%;
+                height: auto;
+            }
+
+            table {
+                border-collapse: collapse;
+                width: 100%;
+            }
+
+            td, th {
+                border: 1px solid #ddd;
+                padding: 8px;
+            }
+
+            tr:hover {
+                background-color: #ddd;
+            }
+
+            th {
+                padding-top: 12px;
+                padding-bottom: 12px;
+                text-align: left;
+                background-color: black;
+                color: white;
+            }
+
+            #chat-scroll {
+                position: absolute;
+                bottom: 70px;
+                top: 0;
+                left: 0;
+                right: 0;
+                overflow-y: auto;
+            }
+
+            .chat-assistant {
+                margin: 6px 10% 6px 10%;
+                background-color: #fff;
+                font-family: sans-serif;
+                padding: 6px 8px;
+                border-radius: 10px;
+            }
+
+            .chat-user {
+                margin: 6px 10% 6px 10%;
+                background-color: #e3effd;
+                font-family: sans-serif;
+                padding: 6px 8px;
+                border-radius: 10px;
+            }
+
+            .chat-bottom {
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: 70px;
+                text-align: center;
+            }
+
+            #chat-input {
+                background-color: #ffffff;
+                border: solid 1px #E0E0E0;
+                width: 73%;
+                height: 48px;
+                padding: 6px 8px;
+                border-radius: 10px;
+                font-family: sans-serif;
+            }
+
+            .chat-button {
+                background-color: #4F6EC1;
+                color: #ffffff;
+                border: 1px solid rgba(0 0 0 / 0.5);
+                border-radius: 50%;
+                height: 48px;
+                width: 48px;
+                transform: translateY(-26px);
+            }
+
+            /* Markdown */
+            .chat-user > p,
+            .chat-assistant > p {
+                padding: 0;
+                margin: 4px;
+            }
+
+            .chat-assistant > pre {
+                background: #002b36;
+                color: #fdf6e3;
+                font-family: monospace;
+                margin: 8px;
+                padding: 12px;
+                border-radius: 10px;
+            }
+
+            .chat-assistant > p > code {
+                font-family: monospace;
+                background: #268bd2;
+                /*background: #002b36;*/
+                color: #fdf6e3;
+                padding: 1px 3px;
+                border-radius: 4px;
+            }
+        </style>
+    </head>
+    <body>
+        <div id="chat-scroll"></div>
+        <div class="chat-bottom">
+            <textarea id="chat-input"></textarea>
+            <button class="chat-button" onclick="App.reset();">Reset</button>
+            <button class="chat-button" onclick="App.ask();">Ask</button>
+        </div>
+        <script src="https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js"></script>
+<script>
+let App = {
+
+    messages: null,
+
+    input: document.getElementById('chat-input'),
+    scroll: document.getElementById('chat-scroll'),
+    
+    appendMessage: (message) => {
+        
+        App.messages.push(message);
+
+        var messageHTML = marked.parse( message['content'].trim() );
+
+        var bubble = document.createElement('div');
+        bubble.classList.add('chat-' + message['role']);
+        bubble.innerHTML = messageHTML;
+        App.scroll.appendChild(bubble);
+
+        App.scroll.scrollTop = App.scroll.scrollHeight;
+    },
+
+    ask: () => {
+
+        if( App.input.value != '' ){
+
+            App.appendMessage({
+                'role': 'user',
+                'content': App.input.value
+            });
+
+            App.input.setAttribute('disabled', 'disabled');
+            App.input.value = 'Waiting response...';
+
+            fetch('http://127.0.0.1:9090/chat_completion', {
+                method: 'post',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    'messages': App.messages
+                })
+            }).then(response => {
+                if (response.status === 200) {
+                    return response.json()
+                }
+            }).then(response => {
+
+                console.log( response.chain_of_toughts );
+
+                App.appendMessage( response.response );
+                App.input.removeAttribute('disabled');
+                App.input.value = '';
+                App.input.focus();
+            })
+        }
+
+    },
+
+    reset: () => {
+
+        App.messages = [];
+
+        App.scroll.innerHTML = '';
+        App.input.removeAttribute('disabled');
+        App.input.value = '';
+        App.input.focus();
+
+    },
+
+    init: () => {
+        App.input.addEventListener('keydown', event => {
+            if( ( event.metaKey || event.ctrlKey ) && event.code == 'Enter' )
+                App.ask();
+        });
+        App.reset();
+    }
+};
+
+window.onload = App.init;
+</script>
+
+    </body>
+</html>
